@@ -1,0 +1,80 @@
+# Publishes the image that `docker run ... ghcr.io/priorset/priorset` installs: the server and its own Postgres.
+# Tag a release (git tag v1.0.0 && git push --tags) to build it for Intel and Apple/ARM machines.
+#
+# Every Monday it also rebuilds the latest release from scratch, so security fixes in Debian and Postgres
+# reach people without a new Priorset release. The code is the release's; only the system packages change.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch: # rebuild the latest release now
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: tag
+        name: Which release to build
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag=$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | head -n 1 || true)
+          fi
+          if [ -z "$tag" ]; then echo "No release yet, so nothing to rebuild."; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ needs.version.outputs.tag }}
+
+  image:
+    needs: [version, test] # never publish an image the tests haven't passed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/priorset/priorset
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.version.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.version.outputs.tag }}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          pull: true # the newest base image, with its fixes
+          no-cache: true # and a fresh apt-get upgrade, not a cached one
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -1,0 +1,59 @@
+[project]
+name = "priorset"
+version = "0.1.0"
+description = "Your AI coding agents' fixes, saved once and found again from any tool, over MCP"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+keywords = ["mcp", "ai-agents", "claude-code", "codex", "cursor", "knowledge-base", "memory"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development",
+]
+dependencies = [
+    "mcp==2.3.0",
+    "psycopg[binary,pool]>=3.2",
+    "uvicorn>=0.30",
+]
+
+[project.urls]
+Homepage = "https://priorset.dev"
+Documentation = "https://priorset.dev/docs/"
+Repository = "https://github.com/priorset/priorset"
+Changelog = "https://github.com/priorset/priorset/releases"
+Issues = "https://github.com/priorset/priorset/issues"
+
+[project.scripts]
+priorset = "priorset.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/priorset"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S", "UP", "ASYNC", "PIE", "RET"]
+# S101: tests assert; S311: random is only used for demo data; S608: SQL is built from fixed fragments,
+# values are always bound; S105: TOKEN_PREFIX is not a password; S310: tests open their own localhost URL.
+ignore = ["E501", "S101", "S311", "S608", "S105", "S310"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/priorset/cli.py" = ["ASYNC250"] # the delete prompt waits for the person at the terminal
+"tests/*" = ["S603"] # tests run the priorset command itself

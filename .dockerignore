@@ -1,0 +1,10 @@
+# Send Docker only what the image is built from (the Dockerfile's COPY lines), nothing else in the folder.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+!docker/
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,61 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # the release runs these first, on the code it is about to publish
+    inputs:
+      ref:
+        type: string
+        default: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: ps
+          POSTGRES_USER: ps
+          POSTGRES_PASSWORD: ps
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U ps -d ps"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --locked --group dev ruff check
+      - run: uv run --locked --group dev pytest -q
+
+  image:
+    # The install is one `docker run`: build the image and check that it starts, takes a token, and keeps it
+    # across a restart.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - run: docker build -t priorset:ci .
+      - name: Start it the way the docs do
+        run: |
+          docker run -d --name priorset -p 127.0.0.1:8080:8080 -v priorset:/data priorset:ci
+          timeout 60 sh -c 'until curl -fsS http://127.0.0.1:8080/health; do sleep 1; done'
+      - name: Make a token, restart, and find it again
+        run: |
+          docker exec priorset priorset new-token ci-check > /dev/null
+          docker restart priorset
+          timeout 60 sh -c 'until curl -fsS http://127.0.0.1:8080/health; do sleep 1; done'
+          curl -fsS http://127.0.0.1:8080/api/tools | grep -q '"label":"ci-check"'
+      - name: The database has no network port
+        run: |
+          ! docker exec priorset sh -c 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null || true' | awk 'NR > 1 && $4 == "0A" {print $2}' | grep -v ':1F90$'
+      - if: failure()
+        run: docker logs priorset

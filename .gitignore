@@ -1,0 +1,13 @@
+# Python and tooling
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+dist/
+build/
+
+# Local settings and secrets
+.env
+.env.*

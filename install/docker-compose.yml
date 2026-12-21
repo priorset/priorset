@@ -1,0 +1,41 @@
+# Priorset with its database in a separate container, for teams and for anyone who wants to run Postgres
+# their own way (backups, monitoring, upgrades). For one person, the one-line `docker run` on priorset.dev
+# is simpler.
+#
+# In a new folder with this file, make a .env file with a database password, then start Priorset:
+#   echo "PS_DB_PASSWORD=$(openssl rand -hex 24)" > .env      (macOS, Linux)
+#   Set-Content .env "PS_DB_PASSWORD=$([guid]::NewGuid().ToString('N'))" -Encoding ascii      (Windows PowerShell)
+#   docker compose up -d
+# Open http://localhost:8080. Keep the .env file: the database only opens with the password it was made with.
+# Optional in .env: PS_PORT (default 8080) and PS_VERSION (default latest).
+name: priorset
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_DB: ps
+      POSTGRES_USER: ps
+      POSTGRES_PASSWORD: ${PS_DB_PASSWORD:?put PS_DB_PASSWORD in a .env file next to docker-compose.yml (see the top of the file)}
+    volumes: [db:/var/lib/postgresql]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ps -d ps"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  priorset:
+    image: ghcr.io/priorset/priorset:${PS_VERSION:-latest}
+    environment:
+      DATABASE_URL: postgresql://ps:${PS_DB_PASSWORD}@db:5432/ps # with this set, the image's own database never starts
+      PS_PUBLIC_URL: http://localhost:${PS_PORT:-8080}/mcp
+    ports: ["127.0.0.1:${PS_PORT:-8080}:8080"]
+    networks: [private, default]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+networks:
+  private:
+    internal: true # the database can't be reached from outside, or reach out
+volumes:
+  db: {}

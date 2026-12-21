@@ -1,6 +1,6 @@
 [project]
 name = "priorset"
-version = "0.1.0"
+version = "0.1.1"
 description = "Your AI coding agents' fixes, saved once and found again from any tool, over MCP"
 readme = "README.md"
 license = "Apache-2.0"

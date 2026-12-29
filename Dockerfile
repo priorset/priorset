@@ -39,6 +39,8 @@ USER 10001
 # The bundled database, reached through its socket. `docker exec ... priorset new-token` reads this too.
 ENV DATABASE_URL="postgresql://ps@/ps?host=/run/priorset" \
     PS_HOST=0.0.0.0
+# Tells the official MCP Registry that this image is the server it lists as dev.priorset/priorset.
+LABEL io.modelcontextprotocol.server.name="dev.priorset/priorset"
 VOLUME ["/data"]
 # The server listens on every interface inside the container. Publish it on the host's localhost only:
 # -p 127.0.0.1:8080:8080
